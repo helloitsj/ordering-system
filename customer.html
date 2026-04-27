@@ -134,9 +134,44 @@
     }
 
     .status-dot.connected { background: #5DCAA5; }
+
+    #speechOverlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 100;
+    }
+
+    #speechOverlay .overlay-icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+    }
+
+    #speechOverlay h2 {
+      font-size: 22px;
+      font-weight: 500;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+
+    #speechOverlay p {
+      font-size: 14px;
+      color: rgba(255,255,255,0.5);
+    }
   </style>
 </head>
 <body>
+
+<div id="speechOverlay">
+  <div class="overlay-icon">🔊</div>
+  <h2>Tap to enable audio announcements</h2>
+  <p>Browsers require a tap before playing sound</p>
+</div>
 
 <div class="brand">Order Ready</div>
 
@@ -176,6 +211,27 @@ const firebaseConfig = {
   const ref = db.ref("orderSystem");
 
   let prevNumber = null;
+  let speechEnabled = false;
+
+  // Browsers block speech until a user gesture — show a tap-to-start overlay
+  const overlay = document.getElementById("speechOverlay");
+  overlay.addEventListener("click", () => {
+    speechEnabled = true;
+    overlay.style.display = "none";
+    // Prime the speech engine with a silent utterance
+    const primer = new SpeechSynthesisUtterance("");
+    window.speechSynthesis.speak(primer);
+  });
+
+  function announce(number) {
+    if (!speechEnabled || !window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const msg = new SpeechSynthesisUtterance(`Order number ${number}, please collect your order`);
+    msg.rate = 0.88;
+    msg.pitch = 1;
+    msg.volume = 1;
+    window.speechSynthesis.speak(msg);
+  }
 
   db.ref(".info/connected").on("value", snap => {
     const connected = snap.val();
@@ -197,9 +253,10 @@ const firebaseConfig = {
       displayEl.className = "number-display";
 
       if (current !== prevNumber) {
-        void displayEl.offsetWidth; // force reflow to re-trigger animation
+        void displayEl.offsetWidth;
         displayEl.classList.add("flash");
         displayEl.addEventListener("animationend", () => displayEl.classList.remove("flash"), { once: true });
+        announce(current);
       }
 
       displayEl.textContent = formatted;
