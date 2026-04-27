@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Order System — Employee</title>
+
+  <!-- Firebase v9 compat (works as global scripts) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, sans-serif;
+      background: #f5f5f3;
+      color: #1a1a1a;
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      font-size: 20px;
+      font-weight: 500;
+    }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #ccc;
+      display: inline-block;
+      margin-right: 6px;
+    }
+    .status-dot.connected { background: #1D9E75; }
+
+    .status-label {
+      font-size: 13px;
+      color: #666;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 220px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* --- Grid panel --- */
+    .grid-panel {
+      background: #fff;
+      border: 1px solid #e0e0dc;
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .panel-label {
+      font-size: 12px;
+      color: #888;
+      margin-bottom: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .num-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 6px;
+    }
+
+    .num-btn {
+      aspect-ratio: 1;
+      border: 1px solid #e0e0dc;
+      border-radius: 8px;
+      background: #fafaf8;
+      font-size: 13px;
+      font-weight: 500;
+      color: #333;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .num-btn:hover {
+      background: #E1F5EE;
+      border-color: #5DCAA5;
+      color: #085041;
+    }
+
+    .num-btn:active { transform: scale(0.94); }
+
+    .num-btn.called {
+      background: #9FE1CB;
+      border-color: #5DCAA5;
+      color: #085041;
+    }
+
+    .num-btn.current {
+      background: #1D9E75;
+      border-color: #0F6E56;
+      color: #fff;
+      box-shadow: 0 0 0 3px rgba(29,158,117,0.2);
+    }
+
+    /* Legend */
+    .legend {
+      display: flex;
+      gap: 16px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #666;
+    }
+
+    .legend-swatch {
+      width: 14px; height: 14px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+    }
+
+    /* --- Side panel --- */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid #e0e0dc;
+      border-radius: 12px;
+      padding: 18px;
+    }
+
+    .card h2 {
+      font-size: 13px;
+      font-weight: 500;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 14px;
+    }
+
+    /* Current order display */
+    .current-num {
+      font-size: 56px;
+      font-weight: 500;
+      color: #1D9E75;
+      text-align: center;
+      letter-spacing: 4px;
+      line-height: 1;
+    }
+
+    .current-sub {
+      text-align: center;
+      font-size: 12px;
+      color: #999;
+      margin-top: 6px;
+    }
+
+    /* Manual override */
+    .override-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .override-input {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid #e0e0dc;
+      border-radius: 8px;
+      font-size: 22px;
+      font-weight: 500;
+      text-align: center;
+      color: #1a1a1a;
+      background: #fafaf8;
+      outline: none;
+      width: 100%;
+    }
+
+    .override-input:focus {
+      border-color: #1D9E75;
+      box-shadow: 0 0 0 3px rgba(29,158,117,0.15);
+    }
+
+    .call-btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      background: #1D9E75;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .call-btn:hover { background: #0F6E56; }
+    .call-btn:active { transform: scale(0.97); }
+    .call-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+    .override-hint {
+      font-size: 11px;
+      color: #aaa;
+      text-align: center;
+      margin-top: 6px;
+    }
+
+    /* Reset */
+    .reset-btn {
+      width: 100%;
+      padding: 9px;
+      border: 1px solid #e0e0dc;
+      border-radius: 8px;
+      background: #fff;
+      color: #cc4444;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .reset-btn:hover { background: #fff0f0; border-color: #cc4444; }
+
+    /* History */
+    .history-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill {
+      background: #E1F5EE;
+      color: #0F6E56;
+      border: 1px solid #9FE1CB;
+      border-radius: 20px;
+      padding: 3px 10px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .pill.empty {
+      background: #f5f5f3;
+      color: #aaa;
+      border-color: #e0e0dc;
+      font-weight: 400;
+      font-size: 12px;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(60px);
+      background: #1a1a1a;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 20px;
+      font-size: 14px;
+      transition: transform 0.3s ease;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    #toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Order System <span style="color:#aaa;font-weight:400;">— Employee</span></h1>
+  <div>
+    <span class="status-dot" id="statusDot"></span>
+    <span class="status-label" id="statusLabel">Connecting…</span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- Number grid -->
+  <div class="grid-panel">
+    <div class="panel-label">Select order number to call</div>
+    <div class="num-grid" id="numGrid"></div>
+    <div class="legend">
+      <div class="legend-item">
+        <div class="legend-swatch" style="background:#fafaf8;border-color:#e0e0dc;"></div> Available
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch" style="background:#9FE1CB;border-color:#5DCAA5;"></div> Called
+      </div>
+      <div class="legend-item">
+        <div class="legend-swatch" style="background:#1D9E75;border-color:#0F6E56;"></div> Current
+      </div>
+    </div>
+  </div>
+
+  <!-- Side panel -->
+  <div class="side-panel">
+
+    <!-- Current display -->
+    <div class="card">
+      <h2>Now serving</h2>
+      <div class="current-num" id="currentDisplay">—</div>
+      <div class="current-sub" id="currentSub">No order called yet</div>
+    </div>
+
+    <!-- Manual override -->
+    <div class="card">
+      <h2>Manual override</h2>
+      <input
+        type="number"
+        class="override-input"
+        id="overrideInput"
+        min="1"
+        max="99"
+        placeholder="—"
+      />
+      <div style="margin-top:8px;">
+        <button class="call-btn" id="callBtn" onclick="callOverride()">Call this number</button>
+      </div>
+      <div class="override-hint">Enter any number 1–99</div>
+    </div>
+
+    <!-- Recent history -->
+    <div class="card">
+      <h2>Recent history</h2>
+      <div class="history-pills" id="historyPills">
+        <span class="pill empty">None yet</span>
+      </div>
+    </div>
+
+    <!-- Reset -->
+    <div class="card">
+      <h2>Session</h2>
+      <button class="reset-btn" onclick="resetAll()">Reset all numbers</button>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  // =============================================
+  // FIREBASE CONFIG — paste your config here
+  // Get it from: Firebase Console → Project Settings → Your apps
+  // =============================================
+const firebaseConfig = {
+  apiKey: "AIzaSyCK5TWCgh6JkW2TppacwpXQP695FQlBNp8",
+  authDomain: "ordering-system-99999.firebaseapp.com",
+  databaseURL: "https://ordering-system-99999-default-rtdb.firebaseio.com",
+  projectId: "ordering-system-99999",
+  storageBucket: "ordering-system-99999.firebasestorage.app",
+  messagingSenderId: "575479606146",
+  appId: "1:575479606146:web:7bc224d57bc133dff0fd9b"
+};
+  // =============================================
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  const ref = db.ref("orderSystem");
+
+  let state = { current: null, history: [], called: [] };
+
+  // Connection status
+  db.ref(".info/connected").on("value", snap => {
+    const connected = snap.val();
+    document.getElementById("statusDot").className = "status-dot" + (connected ? " connected" : "");
+    document.getElementById("statusLabel").textContent = connected ? "Live" : "Reconnecting…";
+  });
+
+  // Build number grid
+  const grid = document.getElementById("numGrid");
+  for (let i = 1; i <= 99; i++) {
+    const btn = document.createElement("button");
+    btn.className = "num-btn";
+    btn.id = "btn-" + i;
+    btn.textContent = String(i).padStart(2, "0");
+    btn.onclick = () => callNumber(i);
+    grid.appendChild(btn);
+  }
+
+  // Listen for changes
+  ref.on("value", snap => {
+    const data = snap.val() || {};
+    state.current = data.current || null;
+    state.history = data.history || [];
+    state.called = data.called || [];
+    renderUI();
+  });
+
+  function renderUI() {
+    // Update grid buttons
+    for (let i = 1; i <= 99; i++) {
+      const btn = document.getElementById("btn-" + i);
+      btn.className = "num-btn";
+      if (state.called.includes(i)) btn.classList.add("called");
+      if (state.current === i) btn.classList.add("current");
+    }
+
+    // Update current display
+    const display = document.getElementById("currentDisplay");
+    const sub = document.getElementById("currentSub");
+    if (state.current) {
+      display.textContent = String(state.current).padStart(2, "0");
+      sub.textContent = "Order called";
+    } else {
+      display.textContent = "—";
+      sub.textContent = "No order called yet";
+    }
+
+    // Update history pills
+    const pillsEl = document.getElementById("historyPills");
+    if (state.history.length === 0) {
+      pillsEl.innerHTML = '<span class="pill empty">None yet</span>';
+    } else {
+      pillsEl.innerHTML = state.history
+        .slice(-8).reverse()
+        .map(n => `<span class="pill">${String(n).padStart(2, "0")}</span>`)
+        .join("");
+    }
+  }
+
+  function callNumber(num) {
+    if (num < 1 || num > 99) { showToast("Number must be 1–99"); return; }
+    num = parseInt(num);
+
+    const newCalled = state.called.includes(num) ? state.called : [...state.called, num];
+    const newHistory = [...state.history.filter(n => n !== num), num];
+
+    ref.set({ current: num, history: newHistory, called: newCalled });
+    showToast("Called order " + String(num).padStart(2, "0"));
+  }
+
+  function callOverride() {
+    const val = parseInt(document.getElementById("overrideInput").value);
+    if (!val || val < 1 || val > 99) { showToast("Enter a number between 1 and 99"); return; }
+    callNumber(val);
+    document.getElementById("overrideInput").value = "";
+  }
+
+  // Allow Enter key on override input
+  document.getElementById("overrideInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") callOverride();
+  });
+
+  function resetAll() {
+    if (!confirm("Reset all order numbers? This will clear history and the customer display.")) return;
+    ref.set({ current: null, history: [], called: [] });
+    showToast("Reset complete");
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 2500);
+  }
+</script>
+</body>
+</html>
